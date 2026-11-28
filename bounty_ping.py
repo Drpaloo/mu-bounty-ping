@@ -12,8 +12,11 @@ BATTLE_URL = "https://app.warera.io/battle/"
 STATE = os.environ.get("STATE_FILE", "state.json")
 UA = {"User-Agent": "curl/8.5.0"}  # Python-urllib dobija 403 od Cloudflare-a (vidi bazu znanja)
 
+def env(name, default=""):
+    return os.environ.get(name, default).strip()
+
 def api(proc, inp):
-    h = dict(UA); h["X-API-Key"] = os.environ["WARERA_API_KEY"]
+    h = dict(UA); h["X-API-Key"] = env("WARERA_API_KEY")
     url = API + proc + "?input=" + urllib.parse.quote(json.dumps(inp))
     for i in range(3):
         try:
@@ -21,7 +24,8 @@ def api(proc, inp):
                 return json.load(r)["result"]["data"]
         except Exception as e:
             err = e; time.sleep(2 * (i + 1))
-    raise RuntimeError("API greska: %s" % type(err).__name__)  # nema URL-a/kljuca u poruci
+    code = getattr(err, "code", "")  # HTTP status ako postoji
+    raise RuntimeError("API greska %s: %s %s" % (proc, type(err).__name__, code))  # nema URL-a/kljuca
 
 def load_state():
     try:
@@ -60,12 +64,12 @@ def webhook_for(mu_id):
     for pair in os.environ.get("WEBHOOK_BY_MU", "").split(","):
         if "|" in pair and pair.split("|")[0].strip() == mu_id:
             return pair.split("|", 1)[1].strip()
-    return os.environ.get("DISCORD_WEBHOOK_URL", "")
+    return env("DISCORD_WEBHOOK_URL")
 
 def post_webhook(payload, dry, url=None):
     if dry:
         print("[dry-run]", json.dumps(payload, ensure_ascii=False)); return
-    req = urllib.request.Request(url or os.environ["DISCORD_WEBHOOK_URL"], data=json.dumps(payload).encode(),
+    req = urllib.request.Request((url or env("DISCORD_WEBHOOK_URL")), data=json.dumps(payload).encode(),
                                  headers={"Content-Type": "application/json", **UA}, method="POST")
     urllib.request.urlopen(req, timeout=20).read()
 
@@ -74,7 +78,11 @@ def mu_name(mu_id):
     if mu_id not in _names:
         try:
             _names[mu_id] = api("mu.getById", {"muId": mu_id}).get("name", "MU")
-        except Exception:
+        except Exception as e:
+            print("ime MU nije ucitano:", e, file=sys.stderr, flush=True)
+            for pair in os.environ.get("MU_NAMES", "").split(","):
+                if ":" in pair and pair.split(":")[0].strip() == mu_id:
+                    return pair.split(":", 1)[1].strip()
             return "MU"
     return _names[mu_id]
 
