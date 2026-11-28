@@ -92,7 +92,7 @@ def run_once(dry):
         now = time.time()
         recent = {a["_id"] for a in items if win and now - datetime.fromisoformat(a["expiresAt"].replace("Z", "+00:00")).timestamp() <= win}
         seen = ids - recent
-        print("seed", len(seen), "novih u prozoru", len(recent))
+        print("seed", len(seen), "novih u prozoru", len(recent), flush=True)
     else:
         seen = set(seen)
     for a in reversed(items):
@@ -114,6 +114,12 @@ def active_deadlines(mus):
 def smart_loop(dry, idle=20, fast=1.0):
     """Retko proverava; 1 s oko roka isteka aukcije koju vodi nas MU (brzi ping)."""
     mus = {m.strip() for m in os.environ["MU_IDS"].split(",") if m.strip()}
+    try:  # start poruka BEZ pinga (parse: [] i roles: [])
+        names = ", ".join(mu_name(m) for m in sorted(mus))
+        post_webhook({"content": "Bot pokrenut. Prati aukcije MU-ova: %s." % names,
+                      "allowed_mentions": {"parse": [], "roles": []}}, dry)
+    except Exception as e:
+        print("start poruka nije poslata:", type(e).__name__, file=sys.stderr, flush=True)
     while True:
         try:
             run_once(dry)
