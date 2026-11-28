@@ -51,9 +51,9 @@ def build_message(a, mu_name):
     exp = a.get("expiresAt", "")
     lines = [
         "%s **%s dobio bounty ugovor!**" % (mention, mu_name),
-        "Plaćanje: **%s** (%s na 1k štete)" % (a.get("currentPayout"), a.get("currentPerK")),
+        "Plaćanje: **%s** po 1M štete" % format(round((a.get("currentPerK") or 0) * 1000, 2), "g"),
         "Minimalna šteta: %s" % format(a.get("minimumDamage", 0), ","),
-        "Budžet: %s | Strana: %s" % (a.get("budget"), a.get("forCountrySide")),
+        "Budžet (za ceo ugovor): %s | Strana: %s" % (a.get("budget"), a.get("forCountrySide")),
         "Istekla aukcija: %s" % exp,
         "Bitka: %s%s" % (BATTLE_URL, a["battle"]),
     ]
