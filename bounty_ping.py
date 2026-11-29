@@ -44,20 +44,24 @@ def role_for(mu_id):
         return ""  # MU bez svoje role: ne pinguj tudju rolu
     return os.environ.get("ROLE_ID", "")  # stari rezim: jedan MU, jedna rola
 
+def got_verb(name):
+    """Srpski mnozina: 'Vukovi su dobili', 'Anakonde su dobile' (zenski rod na -e/-a)."""
+    return "su dobile" if name.strip().lower().endswith(("e", "a")) else "su dobili"
+
 def build_message(a, mu_name):
     role = role_for(a.get("currentWinner", ""))
     mention = "<@&%s>" % role if role else ""
     last = (a.get("bids") or [{}])[-1]
     exp = a.get("expiresAt", "")
     lines = [
-        "%s **%s dobio bounty ugovor!**" % (mention, mu_name),
+        "%s **%s %s ugovor!**" % (mention, mu_name, got_verb(mu_name)),
         "Plaćanje: **%s** po 1M štete" % format(round((a.get("currentPerK") or 0) * 1000, 2), "g"),
         "Minimalna šteta: %s" % format(a.get("minimumDamage", 0), ","),
         "Budžet (za ceo ugovor): %s | Strana: %s" % (a.get("budget"), a.get("forCountrySide")),
         "Istekla aukcija: %s" % exp,
         "Bitka: %s%s" % (BATTLE_URL, a["battle"]),
     ]
-    return {"content": "\n".join(lines),
+    return {"content": "\n".join(lines), "flags": 4,  # 4 = SUPPRESS_EMBEDS (bez velike slike linka)
             "allowed_mentions": {"roles": [role] if role else [], "parse": []}}
 
 def webhook_for(mu_id):
@@ -137,7 +141,7 @@ def build_bid_message(a, bid):
         "Aukcija ističe: %s" % a.get("expiresAt", ""),
         "Bitka: %s%s" % (BATTLE_URL, a["battle"]),
     ]
-    return {"content": "\n".join(lines),
+    return {"content": "\n".join(lines), "flags": 4,  # 4 = SUPPRESS_EMBEDS (bez velike slike linka)
             "allowed_mentions": {"roles": [role] if role else [], "parse": []}}
 
 def check_bids(items, mus, dry, seen):
@@ -170,7 +174,7 @@ def smart_loop(dry, idle=20, fast=1.0):
     try:  # start poruka BEZ pinga (parse: [] i roles: [])
         names = ", ".join(mu_name(m) for m in sorted(mus))
         post_webhook({"content": "Bot pokrenut. Prati aukcije MU-ova: %s." % names,
-                      "allowed_mentions": {"parse": [], "roles": []}}, dry)
+                      "flags": 4, "allowed_mentions": {"parse": [], "roles": []}}, dry)
     except Exception as e:
         print("start poruka nije poslata:", type(e).__name__, file=sys.stderr, flush=True)
     bid_seen = None  # prvi prolaz samo upamti postojece bidove, ne salje
