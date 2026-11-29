@@ -117,48 +117,6 @@ def run_once(dry):
 def active_auctions():
     return api("mercenaryContractAuction.getPaginatedAuctions", {"status": "active", "limit": 50})["items"]
 
-_users = {}
-def user_name(uid):
-    if uid not in _users:
-        try:
-            u = api("user.getUserLite", {"userId": uid})
-            _users[uid] = u.get("username") or u.get("name") or "igrač"
-        except Exception as e:
-            print("ime igraca nije ucitano:", e, file=sys.stderr, flush=True)
-            return "igrač"
-    return _users[uid]
-
-def build_bid_message(a, bid):
-    role = role_for(bid["mu"])
-    mention = "<@&%s>" % role if role else ""
-    lead = a.get("currentWinner") == bid["mu"]
-    lines = [
-        "%s **%s: %s je dao bid na bounty ugovor**" % (mention, mu_name(bid["mu"]), user_name(bid["user"])),
-        "Plaćanje: **%s** po 1M štete" % format(round((bid.get("perK") or 0) * 1000, 2), "g"),
-        "Minimalna šteta: %s" % format(a.get("minimumDamage", 0), ","),
-        "Budžet (za ceo ugovor): %s | Strana: %s" % (a.get("budget"), a.get("forCountrySide")),
-        "Status: %s" % ("trenutno vodimo" if lead else "neko je već ispod nas"),
-        "Aukcija ističe: %s" % a.get("expiresAt", ""),
-        "Bitka: %s%s" % (BATTLE_URL, a["battle"]),
-    ]
-    return {"content": "\n".join(lines), "flags": 4,  # 4 = SUPPRESS_EMBEDS (bez velike slike linka)
-            "allowed_mentions": {"roles": [role] if role else [], "parse": []}}
-
-def check_bids(items, mus, dry, seen):
-    """Javlja svaki NOV bid naseg MU-a. seen = skup kljuceva 'aukcija:bidAt:igrac' (u memoriji)."""
-    first = seen is None
-    seen = set() if first else seen
-    for a in items:
-        for b in a.get("bids") or []:
-            if b.get("mu") not in mus: continue
-            k = "%s:%s:%s" % (a["_id"], b.get("bidAt"), b.get("user"))
-            if k in seen: continue
-            seen.add(k)
-            if not first:
-                try: post_webhook(build_bid_message(a, b), dry, webhook_for(b["mu"]))
-                except Exception as e: print("bid poruka nije poslata:", type(e).__name__, file=sys.stderr, flush=True)
-    return seen
-
 def active_deadlines(mus, items):
     """expiresAt (epoch) aktivnih aukcija koje trenutno vodi neki od nasih MU-ova."""
     from datetime import datetime
@@ -177,14 +135,11 @@ def smart_loop(dry, idle=20, fast=1.0):
                       "flags": 4, "allowed_mentions": {"parse": [], "roles": []}}, dry)
     except Exception as e:
         print("start poruka nije poslata:", type(e).__name__, file=sys.stderr, flush=True)
-    bid_seen = None  # prvi prolaz samo upamti postojece bidove, ne salje
     while True:
         try:
             run_once(dry)
             now = time.time()
             items = active_auctions()
-            if os.environ.get("BID_NOTIFY", "1") != "0":
-                bid_seen = check_bids(items, mus, dry, bid_seen)
             soon = [d for d in active_deadlines(mus, items) if d + 15 > now]
             wait = idle
             if soon:
