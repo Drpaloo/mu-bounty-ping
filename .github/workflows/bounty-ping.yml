@@ -3,6 +3,9 @@ on:
   schedule:
     - cron: "*/10 * * * *"   # nov posao ceka u redu dok stari ne istekne (nema rupe)
   workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: write
 concurrency:
   group: bounty-ping
   cancel-in-progress: false
@@ -21,3 +24,8 @@ jobs:
           SEED_WINDOW_SEC: "20"
           STATE_FILE: state.json
         run: timeout 20900 python3 -I bounty_ping.py --smart || true
+      - name: Pokreni sledeci run (ne oslanjaj se na cron)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run bounty-ping.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" || true
