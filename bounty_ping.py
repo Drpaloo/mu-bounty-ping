@@ -129,12 +129,8 @@ def active_deadlines(mus, items):
 def smart_loop(dry, idle=20, fast=1.0):
     """Retko proverava; 1 s oko roka isteka aukcije koju vodi nas MU (brzi ping)."""
     mus = {m.strip() for m in os.environ["MU_IDS"].split(",") if m.strip()}
-    try:  # start poruka BEZ pinga (parse: [] i roles: [])
-        names = ", ".join(mu_name(m) for m in sorted(mus))
-        post_webhook({"content": "Bot pokrenut. Prati aukcije MU-ova: %s." % names,
-                      "flags": 4, "allowed_mentions": {"parse": [], "roles": []}}, dry)
-    except Exception as e:
-        print("start poruka nije poslata:", type(e).__name__, file=sys.stderr, flush=True)
+    # bez start poruke u kanal: bot pise samo kad MU dobije ugovor
+    print("Bot pokrenut, prati %d MU-a." % len(mus), flush=True)
     while True:
         try:
             run_once(dry)
